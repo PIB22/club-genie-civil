@@ -1,0 +1,199 @@
+/* ============================================================
+   THEME UPGRADE — Club Génie Civil ESP Diamniadio
+   Couche visuelle additive, chargée APRÈS le <style> de index.html.
+   - Aucune fonctionnalité ajoutée, aucun ID/classe structurel modifié.
+   - Aucun appel /api, backend et panel admin intacts.
+   - Toutes les couleurs passent par var(--ac / --sk / --dk …) : les
+     réglages de couleurs de l'admin continuent de s'appliquer.
+   ============================================================ */
+
+/* ---------- 0. Tokens ---------- */
+:root{
+  --cgc-ease:cubic-bezier(.22,1,.36,1);          /* sortie douce "expo" */
+  --cgc-r:10px;
+  --cgc-shadow-sm:0 1px 2px rgba(15,26,53,.06),0 6px 16px rgba(15,26,53,.07);
+  --cgc-shadow-md:0 2px 4px rgba(15,26,53,.07),0 14px 30px rgba(15,26,53,.13);
+  --cgc-shadow-lg:0 4px 8px rgba(15,26,53,.10),0 26px 50px rgba(15,26,53,.26);
+}
+
+/* ---------- 1. Socle : rendu, défilement, sélection, focus ---------- */
+html{
+  scroll-padding-top:84px;              /* les ancres ne passent plus sous la nav fixe */
+  -webkit-text-size-adjust:100%;
+  scrollbar-width:thin;
+  scrollbar-color:var(--sk) var(--dk);
+}
+body{
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+  -webkit-tap-highlight-color:transparent;
+}
+a,button,.mc,.prc,.rc,.pf,.cnt,.ntab{touch-action:manipulation;}  /* supprime le délai de tap mobile */
+::selection{background:rgba(154,93,57,.30);color:inherit;}
+:focus-visible{outline:2px solid var(--sk);outline-offset:3px;}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;}
+
+/* ---------- 2. Navigation : même rendu, moins de coût GPU ---------- */
+/* L'alpha était à .98 : le flou n'était pas visible mais recalculé à chaque scroll. */
+nav{
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  background:rgba(15,26,53,.97);
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px rgba(0,0,0,.28);
+}
+.nm{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,18,42,.99);}
+.nav-links a{transition:color .25s var(--cgc-ease);}
+.nav-cta{border-radius:6px;transition:transform .25s var(--cgc-ease),box-shadow .25s var(--cgc-ease),background-color .25s!important;}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(154,93,57,.35);}
+.abtn{border-radius:6px;transition:background-color .25s,color .25s,transform .25s var(--cgc-ease);}
+.nm.open{animation:cgcDrop .35s var(--cgc-ease) both;}
+
+/* ---------- 3. Hero ---------- */
+/* Correctif : le voile dégradé (.hero::before, z-index 1) assombrissait les statistiques. */
+.hstats{z-index:3;}
+/* Correctif mobile : .hstats est frère de .hcont dans le flex horizontal du hero, donc rejeté
+   hors écran (x≈374/390 px). On empile le hero en colonne : les stats passent sous les boutons. */
+@media(max-width:900px){
+  .hero{flex-direction:column;align-items:stretch;justify-content:center;}
+  .hstats{position:relative;z-index:3;margin-top:0;padding:22px 5%;flex-wrap:wrap;justify-content:space-between;gap:18px 12px;}
+  .hstat{flex:1 1 40%;}
+  .hstat+.hstat::before{display:none;}
+}
+.hlogod,.htitle,.hsub,.hdesc,.hbtns,.hstats{animation-duration:1s;animation-timing-function:var(--cgc-ease);}
+.hero.cgc-hero-off .hgrid{animation-play-state:paused;}   /* inutile de l'animer hors écran */
+.himg{transform:scale(1.06);will-change:transform;}   /* évite le « saut » d'échelle au premier scroll */
+.himg img{transition:opacity .6s ease;}
+
+/* ---------- 4. Titres de section ---------- */
+.stit{text-wrap:balance;}
+.sdesc{text-wrap:pretty;}
+.stit::after{
+  content:"";display:block;width:56px;height:3px;margin-top:14px;border-radius:2px;
+  background:linear-gradient(90deg,var(--ac),var(--sk));
+}
+
+/* ---------- 5. Cartes : angles, profondeur, survol fluide ---------- */
+.mc,.pc,.prc,.rc,.citc,.evi,.scard,.gi{border-radius:var(--cgc-r);}
+.mc{box-shadow:var(--cgc-shadow-sm);}
+.pc{box-shadow:inset 0 1px 0 rgba(255,255,255,.05);}
+.prc{box-shadow:0 6px 18px rgba(15,26,53,.16);}
+.rc{box-shadow:inset 0 1px 0 rgba(255,255,255,.06);}
+.mo,.pm-box{border-radius:14px;}
+.lb{border-radius:14px;overflow:hidden;}          /* .lb = boîte de connexion admin */
+
+/* Transitions propres (propriétés explicites, plus de "all") */
+.mc,.pc,.prc,.rc,.hstat,.scard{
+  transition:
+    transform .6s var(--cgc-ease),
+    translate .4s var(--cgc-ease),
+    box-shadow .4s var(--cgc-ease),
+    border-color .3s ease,
+    background-color .3s ease;
+}
+.citc,.evi,.ritem,.msg-card{transition:transform .3s var(--cgc-ease),background-color .25s,border-color .25s,box-shadow .3s var(--cgc-ease);}
+
+/* Survol : le "lift" passe par `translate` (propriété indépendante) pour ne plus
+   entrer en conflit avec le tilt 3D qui pilote `transform`. */
+@media(hover:hover){
+  .mc:hover,.pc:hover,.prc:hover,.rc:hover{transform:none;translate:0 -4px;}
+  .mc:hover{box-shadow:var(--cgc-shadow-md);}
+  .pc:hover{box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07);}
+  .prc:hover{box-shadow:var(--cgc-shadow-lg);}
+  .rc:hover{box-shadow:0 16px 32px rgba(0,0,0,.28);}
+}
+
+/* ---------- 6. Tilt 3D + reflet (piloté par theme-upgrade.js) ---------- */
+.cgc-active:not(.scard){position:relative;}       /* .scard reste sticky */
+.cgc-active{
+  will-change:transform;
+  transition:
+    transform .14s ease-out,
+    translate .4s var(--cgc-ease),
+    box-shadow .4s var(--cgc-ease),
+    border-color .3s ease,
+    background-color .3s ease !important;
+}
+/* Reflet qui suit le curseur. Pseudo-élément choisi pour ne pas écraser ceux déjà
+   utilisés : .mc::before = barre d'accent, .pc::after = filet bas, .hstat+.hstat::before = séparateur. */
+.cgc-active:not(.pc)::after,
+.pc.cgc-active::before{
+  content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(circle at var(--cgc-mx,50%) var(--cgc-my,50%),rgba(255,255,255,.15),transparent 60%);
+}
+
+/* ---------- 7. Apparition au scroll ---------- */
+/* `translate` (et non `transform`) : le tilt et le survol restent libres, et le délai
+   d'échelonnement ne s'applique plus qu'à l'apparition (plus au survol). */
+.cgc-reveal{
+  opacity:0;translate:0 26px;
+  transition:
+    opacity .9s var(--cgc-ease) var(--cgc-d,0ms),
+    translate .9s var(--cgc-ease) var(--cgc-d,0ms),
+    transform .6s var(--cgc-ease),
+    box-shadow .4s var(--cgc-ease),
+    border-color .3s ease,
+    background-color .3s ease;
+}
+.cgc-reveal.cgc-in{opacity:1;translate:0 0;}
+
+/* Cartes re-rendues quand les données arrivent de l'API : fondu discret, sans clignotement */
+@keyframes cgcSwap{from{opacity:0;translate:0 10px;}to{opacity:1;translate:0 0;}}
+.cgc-swap{animation:cgcSwap .55s var(--cgc-ease) var(--cgc-d,0ms) backwards;}
+
+/* ---------- 8. Ponts dégradés entre sections ---------- */
+.cgc-transition{position:relative;height:88px;overflow:hidden;pointer-events:none;}
+.cgc-transition__line{
+  position:absolute;left:0;top:50%;width:200%;height:2px;margin-top:-1px;opacity:.5;
+  background:linear-gradient(90deg,transparent 0%,var(--sk) 12.5%,var(--ac) 25%,transparent 37.5%,
+                                   transparent 50%,var(--sk) 62.5%,var(--ac) 75%,transparent 87.5%,transparent 100%);
+  animation:cgcLine 9s linear infinite;will-change:transform;   /* transform = composité (l'ancien background-position repeignait) */
+}
+@keyframes cgcLine{to{transform:translateX(-50%);}}
+
+/* ---------- 9. Boutons, filtres, champs ---------- */
+.pf{border-radius:999px;padding:6px 16px;}
+.cnt,.ntab{border-radius:8px;}
+.pf,.cnt,.ntab{transition:background-color .25s,border-color .25s,color .25s,transform .25s var(--cgc-ease);}
+.pf:active,.cnt:active,.bpr:active,.bsc:active{transform:scale(.97);}
+.lf input,.af input,.af select,.af textarea,.jf input,.jf select,.cform .jf input,.cform .jf textarea,.rpage-search input{
+  border-radius:8px;
+  transition:border-color .2s,box-shadow .2s,background-color .2s;
+}
+.lf input:focus,.af input:focus,.af select:focus,.af textarea:focus,.jf input:focus,.jf select:focus,
+.cform .jf input:focus,.cform .jf textarea:focus,.rpage-search input:focus{
+  border-color:var(--ac);
+  box-shadow:0 0 0 3px rgba(154,93,57,.22);
+  background-color:rgba(255,255,255,.09);
+}
+.lbtn{border-radius:8px;transition:background-color .2s,transform .2s var(--cgc-ease);}
+.lbtn:active{transform:scale(.98);}
+
+/* ---------- 10. Galerie, carrousel projets ---------- */
+.gi img,.gi video{transition:transform .9s var(--cgc-ease);}
+.gi:hover img,.gi:hover video{transform:scale(1.06);}
+.gio{transition:opacity .35s ease;}
+.prb{transition:transform .9s var(--cgc-ease);}
+.prg{scroll-snap-type:x proximity;scroll-padding-left:4px;overscroll-behavior-x:contain;}
+.prc{scroll-snap-align:start;}
+.prg-btn{transition:background-color .25s,transform .25s var(--cgc-ease);}
+.prg-btn:hover{transform:translateY(-50%) scale(1.08);}
+.prg-dot{transition:background-color .25s,transform .25s var(--cgc-ease);}
+
+/* ---------- 11. Ouverture des fenêtres (modales, connexion, lightbox, admin) ---------- */
+@keyframes cgcFade{from{opacity:0;}to{opacity:1;}}
+@keyframes cgcPop{from{opacity:0;transform:translateY(16px) scale(.97);}to{opacity:1;transform:none;}}
+@keyframes cgcDrop{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
+.mov.open,#proj-modal.open,#loginBox.open,#lb.open,#ap.open{animation:cgcFade .25s ease both;}
+.mov.open .mo,#proj-modal.open .pm-box,#loginBox.open .lb{animation:cgcPop .45s var(--cgc-ease) both;}
+#lb.open #lbc{animation:cgcPop .45s var(--cgc-ease) both;}
+
+/* ---------- 12. Pied de page ---------- */
+.fsl{border-radius:8px;}
+
+/* ---------- 13. Accessibilité : mouvement réduit ---------- */
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto;}
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;transition-delay:0ms !important;}
+  .cgc-reveal{opacity:1 !important;translate:none !important;}
+  .cgc-transition__line{animation:none !important;}
+}
