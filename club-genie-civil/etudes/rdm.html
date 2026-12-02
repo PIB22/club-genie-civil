@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDM — Poutres · Études</title><link rel="stylesheet" href="etudes.css"></head><body>
+<div class="top"><strong>RDM · Poutres continues</strong><a href="./">Études</a><a href="../">Site</a></div>
+<div class="wrap">
+<div class="panel" id="ctrl">
+<h2>1. Poutre et matériau</h2>
+<div class="row">
+<label>Longueur L (m)<input id="L" type="number" step="0.1" value="6"></label>
+<label>E (GPa)<input id="E" type="number" value="32"></label>
+<label>I (cm⁴)<input id="I" type="number" value="312500"></label>
+<label>Combinaison<select id="combo"><option value="BRUT">Non pondérée</option><option value="ELS">ELS : G + Q</option><option value="ELU">ELU : 1,35 G + 1,5 Q</option></select></label>
+<label>Méthode<select id="meth"><option>Éléments finis (rigidité)</option></select></label>
+</div>
+<p class="lead" style="font-size:.78rem;margin:0">E = 32 GPa béton, 210 GPa acier. I = bh³/12 (30×50 cm → 312 500 cm⁴). Section constante.</p>
+<h2 style="margin-top:12px">2. Appuis</h2><div id="sup"></div>
+<div class="row"><button class="ghost" onclick="addS()">+ Appui</button></div>
+<h2>3. Charges (↓ positif, moment horaire positif)</h2><div id="lds"></div>
+<div class="row"><button class="ghost" onclick="addL('P')">+ Ponctuelle</button><button class="ghost" onclick="addL('q')">+ Répartie</button><button class="ghost" onclick="addL('M')">+ Moment</button></div>
+<div class="row"><span style="font-size:.78rem;color:#6a7080">Exemples :</span>
+<button class="ghost" onclick="ex(0)">Poutre sur 2 appuis</button><button class="ghost" onclick="ex(1)">Console</button><button class="ghost" onclick="ex(2)">Continue 3 appuis</button><button class="ghost" onclick="ex(3)">Encastrée-appui</button></div>
+</div>
+<div class="panel" id="viz">
+<div id="msg"></div>
+<div class="row"><label style="flex:1;min-width:150px">Chargement progressif : <b id="tv">100</b> %<input id="tl" type="range" min="0" max="100" value="100" style="width:100%"></label>
+<label style="flex:1;min-width:150px">Amplification de la déformée<input id="am" type="range" min="1" max="10" value="4" style="width:100%"></label>
+<button class="alt" onclick="play()">▶ Animer</button></div>
+<svg id="svg" viewBox="0 0 800 640"></svg>
+</div>
+<div class="panel sheet" id="sheet"></div>
+<button class="alt noprint" onclick="window.print()">Imprimer / PDF la feuille de calcul</button>
+</div>
+<script src="rdm-solver.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let S={supports:[{x:0,t:'simple'},{x:6,t:'simple'}],loads:[{k:'q',n:'G',a:0,b:6,v:10}]};
+const T={simple:'Appui simple / rouleau',encastrement:'Encastrement',ressort:'Appui élastique'};
+const fx=(v,d=2)=>(Math.abs(v)<5e-10?0:v).toFixed(d).replace('.',',').replace('-','−');
+function ui(){
+ $('sup').innerHTML=S.supports.map((p,i)=>`<div class="item"><label>Position x (m)<input type="number" step="0.1" value="${p.x}" onchange="S.supports[${i}].x=+this.value;run()"></label><label>Type<select onchange="S.supports[${i}].t=this.value;ui();run()">${Object.keys(T).map(k=>`<option value="${k}" ${k==p.t?'selected':''}>${T[k]}</option>`).join('')}</select></label>${p.t=='ressort'?`<label>k (kN/m)<input type="number" value="${p.kv||10000}" onchange="S.supports[${i}].kv=+this.value;run()"></label>`:''}<button class="ghost" onclick="S.supports.splice(${i},1);ui();run()">✕</button></div>`).join('');
+ $('lds').innerHTML=S.loads.map((l,i)=>`<div class="item"><b style="font-size:.8rem;min-width:70px">${{P:'Ponctuelle',q:'Répartie',M:'Moment'}[l.k]}</b><label>Nature<select onchange="S.loads[${i}].n=this.value;run()"><option value="G" ${l.n=='G'?'selected':''}>G permanente</option><option value="Q" ${l.n=='Q'?'selected':''}>Q exploitation</option></select></label><label>${l.k=='q'?'De x (m)':'x (m)'}<input type="number" step="0.1" value="${l.a}" onchange="S.loads[${i}].a=+this.value;run()"></label>${l.k=='q'?`<label>À x (m)<input type="number" step="0.1" value="${l.b}" onchange="S.loads[${i}].b=+this.value;run()"></label>`:''}<label>${{P:'kN',q:'kN/m',M:'kN·m'}[l.k]}<input type="number" step="0.5" value="${l.v}" onchange="S.loads[${i}].v=+this.value;run()"></label><button class="ghost" onclick="S.loads.splice(${i},1);ui();run()">✕</button></div>`).join('');
+}
+function addS(){S.supports.push({x:+$('L').value/2,t:'simple'});ui();run()}
+function addL(k){const L=+$('L').value;S.loads.push({k,n:'G',a:k=='q'?0:L/2,b:L,v:k=='M'?10:k=='q'?5:20});ui();run()}
+function ex(i){const E=[
+ {L:6,sup:[[0,'simple'],[6,'simple']],ld:[{k:'q',n:'G',a:0,b:6,v:10}]},
+ {L:4,sup:[[0,'encastrement']],ld:[{k:'P',n:'Q',a:4,b:0,v:20}]},
+ {L:10,sup:[[0,'simple'],[5,'simple'],[10,'simple']],ld:[{k:'q',n:'G',a:0,b:10,v:12},{k:'P',n:'Q',a:2.5,b:0,v:30}]},
+ {L:6,sup:[[0,'encastrement'],[6,'simple']],ld:[{k:'q',n:'G',a:0,b:6,v:15}]}][i];
+ $('L').value=E.L;S.supports=E.sup.map(([x,t])=>({x,t}));S.loads=E.ld;ui();run()}
+let R=null,t=1;
+function run(){
+ const s={L:+$('L').value,E:+$('E').value,I:+$('I').value,combo:$('combo').value,supports:S.supports,loads:S.loads};
+ R=RDM.solve(s);R.s=s;
+ $('msg').innerHTML=R.ok?'':'<div class="err">Structure instable (mécanisme) : ajoutez ou déplacez des appuis pour bloquer le mouvement d’ensemble (au moins 1 encastrement, ou 2 appuis simples).</div>';
+ draw();sheet();
+}
+function draw(){
+ const svg=$('svg');if(!R||!R.ok){svg.innerHTML='';return}
+ const s=R.s,X0=50,W=700,sx=x=>X0+x/s.L*W,am=+$('am').value;
+ const maxv=Math.max(1e-12,...R.pts.map(p=>Math.abs(p.v))),maxV=Math.max(1e-9,...R.pts.map(p=>Math.abs(p.V))),maxM=Math.max(1e-9,...R.pts.map(p=>Math.abs(p.M)));
+ const dsc=Math.min(60,am*12)/maxv*t, y1=130;
+ let o=`<text x="10" y="18" font-size="13" fill="#2D354A" font-weight="600">Structure, charges et déformée (${R.cb.label})</text>`;
+ o+=`<line x1="${X0}" y1="${y1}" x2="${X0+W}" y2="${y1}" stroke="#bbb" stroke-width="4"/>`;
+ s.supports.forEach(p=>{const x=sx(Math.min(s.L,Math.max(0,p.x)));
+  if(p.t=='encastrement'){const d=p.x<=s.L/2?-1:1;o+=`<line x1="${x}" y1="${y1-20}" x2="${x}" y2="${y1+20}" stroke="#2D354A" stroke-width="5"/>`+[...Array(5)].map((_,i)=>`<line x1="${x}" y1="${y1-18+i*9}" x2="${x+d*10}" y2="${y1-8+i*9}" stroke="#2D354A"/>`).join('')}
+  else if(p.t=='ressort'){o+=`<polyline points="${x},${y1+4} ${x-6},${y1+12} ${x+6},${y1+20} ${x-6},${y1+28} ${x+6},${y1+36} ${x},${y1+44}" fill="none" stroke="#2485BC" stroke-width="2"/>`}
+  else o+=`<polygon points="${x},${y1+3} ${x-11},${y1+24} ${x+11},${y1+24}" fill="none" stroke="#2D354A" stroke-width="2"/><line x1="${x-14}" y1="${y1+27}" x2="${x+14}" y2="${y1+27}" stroke="#2D354A" stroke-width="2"/>`});
+ const mk=n=>n=='Q'?'#2485BC':'#9A5D39';
+ s.loads.forEach(l=>{const c=mk(l.n),f=R.cb[l.n=='Q'?'Q':'G']*t;
+  if(l.k=='P'){const x=sx(l.a);o+=`<line x1="${x}" y1="${y1-60}" x2="${x}" y2="${y1-4}" stroke="${c}" stroke-width="2.5"/><polygon points="${x},${y1-2} ${x-5},${y1-12} ${x+5},${y1-12}" fill="${c}"/><text x="${x+6}" y="${y1-62}" font-size="11" fill="${c}">${fx(l.v*R.cb[l.n=='Q'?'Q':'G'],1)} kN</text>`}
+  if(l.k=='q'){const a=sx(l.a),b=sx(l.b);o+=`<rect x="${a}" y="${y1-30}" width="${b-a}" height="26" fill="${c}" opacity=".18"/><line x1="${a}" y1="${y1-30}" x2="${b}" y2="${y1-30}" stroke="${c}" stroke-width="2"/>`;for(let x=a;x<=b+.1;x+=Math.max(14,(b-a)/18))o+=`<line x1="${x}" y1="${y1-30}" x2="${x}" y2="${y1-5}" stroke="${c}"/>`;o+=`<text x="${a}" y="${y1-36}" font-size="11" fill="${c}">${fx(l.v*R.cb[l.n=='Q'?'Q':'G'],1)} kN/m</text>`}
+  if(l.k=='M'){const x=sx(l.a);o+=`<path d="M${x-14},${y1-6} A14 14 0 1 1 ${x+14},${y1-6}" fill="none" stroke="${c}" stroke-width="2.5"/><text x="${x+16}" y="${y1-30}" font-size="11" fill="${c}">${fx(l.v*R.cb[l.n=='Q'?'Q':'G'],1)} kN·m</text>`}});
+ o+=`<polyline fill="none" stroke="#c0392b" stroke-width="3" points="${R.pts.map(p=>`${sx(p.x)},${y1-p.v*dsc}`).join(' ')}"/>`;
+ const mx=R.pts.reduce((a,p)=>Math.abs(p.v)>Math.abs(a.v)?p:a);o+=`<text x="${sx(mx.x)}" y="${y1+78}" font-size="11" fill="#c0392b" text-anchor="middle">flèche max ${fx(Math.abs(mx.v)*1000*t,2)} mm</text>`;
+ const diag=(y0,key,sc,col,title,unit,inv)=>{
+  let g=`<text x="10" y="${y0-62}" font-size="13" fill="#2D354A" font-weight="600">${title}</text><line x1="${X0}" y1="${y0}" x2="${X0+W}" y2="${y0}" stroke="#999"/>`;
+  const pts=R.pts.map(p=>`${sx(p.x)},${y0+(inv?1:-1)*p[key]*sc*t}`);
+  g+=`<polygon points="${sx(0)},${y0} ${pts.join(' ')} ${sx(s.L)},${y0}" fill="${col}" opacity=".22" stroke="${col}" stroke-width="2"/>`;
+  const ex=[R.pts.reduce((a,p)=>p[key]>a[key]?p:a),R.pts.reduce((a,p)=>p[key]<a[key]?p:a)];
+  ex.forEach((p,i)=>{if(Math.abs(p[key])<1e-6)return;g+=`<text x="${sx(p.x)}" y="${y0+(inv?1:-1)*p[key]*sc*t+((inv?1:-1)*p[key]>0?14:-5)}" font-size="11" fill="${col}" text-anchor="middle" font-weight="600">${fx(p[key]*t,1)} ${unit}</text>`});return g};
+ o+=diag(300,'V',48/maxV,'#2485BC','Effort tranchant V','kN',false);
+ o+=diag(470,'M',48/maxM,'#9A5D39','Moment fléchissant M (fibre tendue en bas)','kN·m',true);
+ o+=`<text x="10" y="620" font-size="10" fill="#6a7080">Brun : charges G · Bleu : charges Q · Rouge : déformée (amplifiée ×${am})</text>`;
+ svg.innerHTML=o;
+}
+function sheet(){
+ const e=$('sheet');if(!R||!R.ok){e.innerHTML='';return}
+ const s=R.s,k0=R.els[0];
+ let h=`<h2>Feuille de calcul détaillée</h2>
+<h3>1. Données</h3><p>L = ${fx(s.L)} m ; E = ${fx(s.E,1)} GPa ; I = ${fx(s.I,0)} cm⁴ → <code>EI = E·I = ${fx(R.EI,0)} kN·m²</code>. Combinaison : <b>${R.cb.label}</b>.</p>
+<div class="scroll"><table><tr><th>Appui</th><th>x (m)</th><th>Type</th></tr>${s.supports.map((p,i)=>`<tr><td>${i+1}</td><td>${fx(p.x)}</td><td>${T[p.t]}</td></tr>`).join('')}</table></div>
+<div class="scroll"><table><tr><th>Charge</th><th>Nature</th><th>Position (m)</th><th>Valeur</th><th>Coef.</th><th>Valeur de calcul</th></tr>${s.loads.map(l=>{const c=R.cb[l.n];const u={P:'kN',q:'kN/m',M:'kN·m'}[l.k];return`<tr><td>${{P:'Ponctuelle',q:'Répartie',M:'Moment'}[l.k]}</td><td>${l.n}</td><td>${fx(l.a)}${l.k=='q'?' à '+fx(l.b):''}</td><td>${fx(l.v)} ${u}</td><td>${fx(c)}</td><td>${fx(l.v*c)} ${u}</td></tr>`}).join('')}</table></div>
+<h3>2. Méthode des éléments finis (rigidité directe)</h3>
+<p>La poutre est divisée en <b>${R.els.length} éléments</b> (${R.xs.length} nœuds, 2 ddl par nœud : flèche v et rotation θ, soit ${R.nd} ddl, dont ${R.nfree} libres). Chaque élément de longueur Le a pour matrice de rigidité :</p>
+<p><code>k = (EI/Le³) · [[12, 6Le, −12, 6Le], [6Le, 4Le², −6Le, 2Le²], [−12, −6Le, 12, −6Le], [6Le, 2Le², −6Le, 4Le²]]</code></p>
+<p>Exemple, élément 1 (Le = ${fx(k0.L,3)} m) :</p><div class="scroll"><table>${k0.k.map(r=>`<tr>${r.map(v=>`<td>${fx(v,1)}</td>`).join('')}</tr>`).join('')}</table></div>
+<p>Charge répartie → forces nodales équivalentes : <code>F = −w·Le/2</code> et moments <code>∓ w·Le²/12</code>. On assemble <code>K·U = F</code>, on impose les conditions d’appui, puis on résout les ddl libres.</p>
+<h3>3. Déplacements aux points clés</h3>
+<div class="scroll"><table><tr><th>x (m)</th><th>v (mm, + vers le haut)</th><th>θ (mrad, + anti-horaire)</th></tr>${R.keyX.map(x=>{const i=R.xs.findIndex(v=>Math.abs(v-x)<1e-9);return`<tr><td>${fx(x)}</td><td>${fx(R.U[2*i]*1000,3)}</td><td>${fx(R.U[2*i+1]*1000,3)}</td></tr>`}).join('')}</table></div>
+<h3>4. Réactions d’appui</h3>
+<div class="scroll"><table><tr><th>x (m)</th><th>Réaction</th><th>Valeur</th></tr>${R.reac.sort((a,b)=>a.x-b.x).map(r=>`<tr><td>${fx(r.x)}</td><td>${r.kind=='V'?'Verticale (↑ +)':'Moment (anti-horaire +)'}</td><td>${fx(r.val)} ${r.kind=='V'?'kN':'kN·m'}</td></tr>`).join('')}</table></div>
+<h3>5. Vérification de l’équilibre</h3>
+<p>ΣFy = <b>${fx(R.sFy,6)} kN</b> · ΣM/x=0 = <b>${fx(R.sM,6)} kN·m</b> <span class="${Math.abs(R.sFy)<1e-6&&Math.abs(R.sM)<1e-6?'ok':''}">${Math.abs(R.sFy)<1e-6&&Math.abs(R.sM)<1e-6?'✔ équilibre vérifié':'⚠ à contrôler'}</span></p>
+<h3>6. Efforts internes</h3>
+<p>Sur chaque élément : <code>V(x) = V₁ − w·x</code> et <code>M(x) = −M₁ + V₁·x − w·x²/2</code> (M positif = fibre inférieure tendue).</p>`;
+ const mxM=R.pts.reduce((a,p)=>p.M>a.M?p:a),mnM=R.pts.reduce((a,p)=>p.M<a.M?p:a),mV=R.pts.reduce((a,p)=>Math.abs(p.V)>Math.abs(a.V)?p:a),mv=R.pts.reduce((a,p)=>Math.abs(p.v)>Math.abs(a.v)?p:a);
+ h+=`<div class="scroll"><table><tr><th>Grandeur</th><th>Valeur</th><th>en x (m)</th></tr><tr><td>M max (travée)</td><td>${fx(mxM.M)} kN·m</td><td>${fx(mxM.x)}</td></tr><tr><td>M min (appui)</td><td>${fx(mnM.M)} kN·m</td><td>${fx(mnM.x)}</td></tr><tr><td>|V| max</td><td>${fx(Math.abs(mV.V))} kN</td><td>${fx(mV.x)}</td></tr><tr><td>|flèche| max</td><td>${fx(Math.abs(mv.v)*1000,3)} mm</td><td>${fx(mv.x)}</td></tr></table></div>
+<p>Flèche limite usuelle (ELS, BAEL/EC2) : L/250 = ${fx(s.L*1000/250,1)} mm ${s.combo=='ELU'?'(à contrôler en ELS, pas en ELU)':Math.abs(mv.v)*1000<=s.L*1000/250?'<span class="ok">✔ respectée</span>':'⚠ dépassée'}.</p>`;
+ e.innerHTML=h;
+}
+let timer=null;function play(){clearInterval(timer);let v=0;timer=setInterval(()=>{v+=2;t=v/100;$('tl').value=v;$('tv').textContent=v;draw();if(v>=100){clearInterval(timer);t=1}},30)}
+$('tl').oninput=e=>{t=e.target.value/100;$('tv').textContent=e.target.value;draw()};
+['L','E','I','combo'].forEach(i=>$(i).onchange=run);$('am').oninput=draw;
+ui();run();
+</script></body></html>
